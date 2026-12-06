@@ -3,6 +3,7 @@ package org.openmrs.module.cohort.web.resource;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 import java.sql.Date;
 import java.text.SimpleDateFormat;
@@ -24,8 +25,11 @@ import org.openmrs.module.cohort.CohortMember;
 import org.openmrs.module.cohort.api.CohortMemberService;
 import org.openmrs.module.cohort.api.CohortService;
 import org.openmrs.module.webservices.rest.web.RestUtil;
+import org.openmrs.module.webservices.rest.web.response.ResponseException;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.jupiter.MainResourceControllerTest;
 import org.springframework.context.annotation.Description;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 public class CohortMemberResourceControllerTest extends MainResourceControllerTest {
 	
@@ -93,6 +97,27 @@ public class CohortMemberResourceControllerTest extends MainResourceControllerTe
 		assertEquals(patient.getUuid(), cohortMember.getPatient().getUuid());
 		assertNotNull(cohortMember.getStartDate());
 		assertNull(cohortMember.getEndDate());
+	}
+	
+	@Test
+	@Description("Verifies that adding a duplicate cohort member throws a conflict exception")
+	public void shouldReturnConflictForDuplicateCohortMember() throws Exception {
+		CohortMember cohortMember = createMinimalCohortMember();
+		cohort.addMemberships(cohortMember);
+
+		Context.getService(CohortService.class).saveCohortM(cohort);
+		CohortMemberService memberService = Context.getService(CohortMemberService.class);
+		memberService.saveCohortMember(cohortMember);
+
+		String json = String.format(
+		    "{ \"cohort\": \"%s\", \"patient\": \"%s\", \"startDate\": \"%s\" }",
+		    cohort.getUuid(), patient.getUuid(), sdf.format(cohortMember.getStartDate()));
+
+		ResponseException exception = assertThrows(ResponseException.class, () -> handle(newPostRequest(getURI(), json)));
+		ResponseStatus responseStatus = exception.getClass().getAnnotation(ResponseStatus.class);
+		assertNotNull(responseStatus);
+		assertEquals(HttpStatus.CONFLICT, responseStatus.value());
+		assertEquals(1, memberService.findAllCohortMembers().size());
 	}
 	
 	@Test

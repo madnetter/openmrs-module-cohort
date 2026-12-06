@@ -42,6 +42,8 @@ import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceD
 import org.openmrs.module.webservices.rest.web.resource.impl.NeedsPaging;
 import org.openmrs.module.webservices.rest.web.response.InvalidSearchException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 @SuppressWarnings("unused")
 @Resource(name = RestConstants.VERSION_1 + CohortMainRestController.COHORT_NAMESPACE
@@ -153,7 +155,7 @@ public class CohortMemberResource extends DataDelegatingCrudResource<CohortMembe
 		for (CohortMember currentMember : cohort.getCohortMembers()) {
 			if (currentMember.getPatient().getUuid().equals(newPatient.getUuid()) && !cohortMember.getVoided()) {
 				if (currentMember.getEndDate() == null && cohortMember.getEndDate() == null) {
-					throw new RuntimeException("Patient already exists in group.");
+					throw new DuplicateCohortMemberException();
 				}
 				currentMember.setEndDate(cohortMember.getEndDate());
 				currentMember.setVoided(false);
@@ -220,5 +222,15 @@ public class CohortMemberResource extends DataDelegatingCrudResource<CohortMembe
 		} else {
 			throw new InvalidSearchException("No valid value specified for params query(q), cohort and/or patient");
 		}
+	}
+	
+	@ResponseStatus(HttpStatus.CONFLICT)
+	private static final class DuplicateCohortMemberException extends ResponseException {
+		
+	    private static final long serialVersionUID = 1L;
+
+		DuplicateCohortMemberException() {
+			super("cohort.member.duplicate");
+		}	    
 	}
 }
